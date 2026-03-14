@@ -1,307 +1,475 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-<meta charset="UTF-8">
-<title>Хроники Астериона</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Хроники Астериона — Стратегия</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1320;
+      --panel: #1d2438;
+      --panel-2: #2a3350;
+      --accent: #61dafb;
+      --danger: #ff6b6b;
+      --success: #7bed9f;
+    }
 
-<style>
+    * { box-sizing: border-box; }
 
-body{
-background:#111;
-color:white;
-font-family:Arial;
-text-align:center;
-}
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(circle at top, #1b2340 0%, var(--bg) 55%);
+      color: #f1f5ff;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 24px;
+    }
 
-#map{
-position:relative;
-width:800px;
-height:500px;
-background:#34495e;
-margin:auto;
-}
+    .layout {
+      width: min(1100px, 100%);
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+    }
 
-.city{
-position:absolute;
-background:#e74c3c;
-padding:4px;
-font-size:12px;
-cursor:pointer;
-}
+    .panel {
+      background: rgba(29, 36, 56, 0.9);
+      border: 1px solid #3b476d;
+      border-radius: 12px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+    }
 
-.road{
-position:absolute;
-height:2px;
-background:#aaa;
-}
+    .map-wrap {
+      padding: 12px;
+    }
 
-.army{
-position:absolute;
-width:8px;
-height:8px;
-background:yellow;
-border-radius:50%;
-}
+    #map {
+      position: relative;
+      height: 620px;
+      border-radius: 8px;
+      overflow: hidden;
+      background:
+        linear-gradient(transparent 24px, rgba(255,255,255,.05) 25px),
+        linear-gradient(90deg, transparent 24px, rgba(255,255,255,.05) 25px),
+        #24304d;
+      background-size: 25px 25px, 25px 25px, auto;
+      border: 1px solid #4a5884;
+    }
 
-.enemy{
-background:red;
-}
+    .city {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 100px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid #9ab;
+      background: #3d4b6b;
+      font-size: 12px;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
 
-</style>
+    .city:hover {
+      transform: translate(-50%, -50%) scale(1.05);
+      box-shadow: 0 0 0 2px rgba(97, 218, 251, 0.3);
+    }
 
+    .city.player { background: #395b43; border-color: #7bed9f; }
+    .city.enemy { background: #5a3642; border-color: #ff8a8a; }
+
+    #hero {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #fff 0, #ffe585 35%, #ffbf00 100%);
+      border: 2px solid #fff8d6;
+      box-shadow: 0 0 15px rgba(255, 200, 0, .8);
+      pointer-events: none;
+      transition: left .25s linear, top .25s linear;
+    }
+
+    .road {
+      position: absolute;
+      height: 2px;
+      transform-origin: left center;
+      background: linear-gradient(90deg, rgba(255,255,255,.45), rgba(255,255,255,.12));
+      pointer-events: none;
+    }
+
+    .sidebar {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      color: var(--accent);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 14px;
+    }
+
+    .card {
+      background: var(--panel-2);
+      border: 1px solid #42507b;
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    #log {
+      min-height: 110px;
+      max-height: 260px;
+      overflow: auto;
+      font-size: 13px;
+      line-height: 1.35;
+      white-space: pre-wrap;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      border: 1px solid #6980ba;
+      background: #34456f;
+      color: #fff;
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    button:hover { background: #3f5388; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+
+    .good { color: var(--success); }
+    .bad { color: var(--danger); }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      #map { height: 460px; }
+    }
+  </style>
 </head>
-
 <body>
-
-<h1>Хроники Астериона</h1>
-
-<div id="stats"></div>
-<div id="map"></div>
-<div id="event"></div>
-
-<script>
-
-let player={
-x:300,
-y:200,
-gold:200,
-army:25,
-level:1,
-weapon:"Меч",
-armor:"Кольчуга"
-}
-
-let kingdoms=[
-"Север",
-"Империя",
-"Кланы",
-"Степи",
-"Султанат",
-"Орден"
-]
-
-let cities=[
-
-{name:"Равенхольм",x:100,y:80,owner:"Север",army:25},
-
-{name:"Астерион",x:400,y:100,owner:"Империя",army:30},
-
-{name:"Дракенфорд",x:200,y:300,owner:"Кланы",army:20},
-
-{name:"Гринвуд",x:500,y:250,owner:"Султанат",army:18},
-
-{name:"Карстад",x:650,y:120,owner:"Орден",army:22},
-
-{name:"Бахир",x:720,y:350,owner:"Степи",army:20}
-
-]
-
-let npcArmies=[]
-
-function updateStats(){
-
-document.getElementById("stats").innerHTML=
-
-"Уровень: "+player.level+
-" | Золото: "+player.gold+
-" | Армия: "+player.army+
-" | Оружие: "+player.weapon+
-" | Броня: "+player.armor
-
-}
-
-function drawMap(){
-
-let map=document.getElementById("map")
-
-cities.forEach((c,i)=>{
-
-let div=document.createElement("div")
-
-div.className="city"
-
-div.style.left=c.x+"px"
-div.style.top=c.y+"px"
-
-div.innerHTML=c.name
-
-div.onclick=function(){
-
-visitCity(i)
-
-}
-
-map.appendChild(div)
-
-})
-
-}
-
-function visitCity(i){
-
-let c=cities[i]
-
-document.getElementById("event").innerHTML=
-
-"<h2>"+c.name+"</h2>"+
-
-"<p>Владелец: "+c.owner+"</p>"+
-
-"<p>Гарнизон: "+c.army+"</p>"+
-
-"<button onclick='hire()'>Нанять солдат</button>"+
-
-"<button onclick='attack("+i+")'>Атаковать</button>"+
-
-"<button onclick='shop()'>Магазин</button>"
-
-}
-
-function hire(){
-
-if(player.gold>=50){
-
-player.gold-=50
-player.army+=8
-
-alert("Вы наняли солдат")
-
-}else{
-
-alert("Нет золота")
-
-}
-
-updateStats()
-
-}
-
-function attack(i){
-
-let c=cities[i]
-
-if(player.army>=c.army){
-
-alert("Город захвачен!")
-
-c.owner="Игрок"
-
-player.gold+=150
-
-player.level++
-
-}else{
-
-alert("Поражение")
-
-player.army-=5
-
-}
-
-updateStats()
-
-}
-
-function shop(){
-
-document.getElementById("event").innerHTML=
-
-"<h2>Магазин</h2>"+
-
-"<button onclick='buySword()'>Купить меч (100)</button>"+
-
-"<button onclick='buyArmor()'>Купить броню (120)</button>"
-
-}
-
-function buySword(){
-
-if(player.gold>=100){
-
-player.gold-=100
-player.weapon="Стальной меч"
-
-}
-
-updateStats()
-
-}
-
-function buyArmor(){
-
-if(player.gold>=120){
-
-player.gold-=120
-player.armor="Латная броня"
-
-}
-
-updateStats()
-
-}
-
-function spawnArmies(){
-
-cities.forEach(c=>{
-
-npcArmies.push({
-
-x:c.x,
-y:c.y,
-kingdom:c.owner,
-army:20
-
-})
-
-})
-
-}
-
-function moveNPC(){
-
-npcArmies.forEach(a=>{
-
-a.x+=Math.random()*20-10
-a.y+=Math.random()*20-10
-
-})
-
-}
-
-function war(){
-
-npcArmies.forEach(a=>{
-
-cities.forEach(c=>{
-
-let d=Math.hypot(a.x-c.x,a.y-c.y)
-
-if(d<20){
-
-if(a.army>c.army){
-
-c.owner=a.kingdom
-
-}
-
-}
-
-})
-
-})
-
-}
-
-setInterval(moveNPC,2000)
-setInterval(war,5000)
-
-drawMap()
-
-spawnArmies()
-
-updateStats()
-
-</script>
-
+  <main class="layout">
+    <section class="panel map-wrap">
+      <div id="map" aria-label="Карта Астериона"></div>
+    </section>
+
+    <aside class="panel sidebar">
+      <h1>Хроники Астериона</h1>
+      <div class="stats" id="stats"></div>
+
+      <div class="card">
+        <strong>Текущий город:</strong>
+        <div id="selectedCity">Нажмите на город на карте.</div>
+      </div>
+
+      <div class="controls">
+        <button id="travelBtn" disabled>Переместиться</button>
+        <button id="recruitBtn" disabled>Нанять (40 золота)</button>
+        <button id="attackBtn" disabled>Атаковать</button>
+        <button id="endTurnBtn">Завершить ход</button>
+      </div>
+
+      <div class="card" id="objective"></div>
+      <div class="card" id="log"></div>
+    </aside>
+  </main>
+
+  <script>
+    const mapEl = document.getElementById("map");
+    const statsEl = document.getElementById("stats");
+    const selectedCityEl = document.getElementById("selectedCity");
+    const objectiveEl = document.getElementById("objective");
+    const logEl = document.getElementById("log");
+
+    const travelBtn = document.getElementById("travelBtn");
+    const recruitBtn = document.getElementById("recruitBtn");
+    const attackBtn = document.getElementById("attackBtn");
+    const endTurnBtn = document.getElementById("endTurnBtn");
+
+    const cities = [
+      { id: 0, name: "Астерион", x: 180, y: 130, owner: "player", garrison: 16, income: 30, links: [1, 2] },
+      { id: 1, name: "Равенхольм", x: 380, y: 85, owner: "enemy", garrison: 20, income: 40, links: [0, 3, 4] },
+      { id: 2, name: "Дракенфорд", x: 130, y: 330, owner: "neutral", garrison: 12, income: 25, links: [0, 3, 5] },
+      { id: 3, name: "Карстад", x: 340, y: 280, owner: "enemy", garrison: 18, income: 35, links: [1, 2, 6] },
+      { id: 4, name: "Солнечный Порт", x: 575, y: 180, owner: "neutral", garrison: 14, income: 28, links: [1, 6] },
+      { id: 5, name: "Бахир", x: 180, y: 520, owner: "enemy", garrison: 17, income: 30, links: [2, 6] },
+      { id: 6, name: "Гринвуд", x: 510, y: 430, owner: "enemy", garrison: 24, income: 45, links: [3, 4, 5] },
+    ];
+
+    const hero = {
+      cityId: 0,
+      army: 24,
+      gold: 110,
+      level: 1,
+      hp: 100,
+      xp: 0,
+    };
+
+    const game = {
+      turn: 1,
+      selectedCityId: null,
+      ended: false,
+    };
+
+    function addLog(message, cls = "") {
+      const line = document.createElement("div");
+      line.className = cls;
+      line.textContent = `• ${message}`;
+      logEl.prepend(line);
+    }
+
+    function ownerLabel(owner) {
+      return owner === "player" ? "Вы" : owner === "enemy" ? "Враг" : "Нейтрал";
+    }
+
+    function drawRoads() {
+      const drawn = new Set();
+      cities.forEach(city => {
+        city.links.forEach(linkId => {
+          const key = [city.id, linkId].sort().join("-");
+          if (drawn.has(key)) return;
+          drawn.add(key);
+
+          const target = cities[linkId];
+          const dx = target.x - city.x;
+          const dy = target.y - city.y;
+          const length = Math.hypot(dx, dy);
+          const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+          const road = document.createElement("div");
+          road.className = "road";
+          road.style.left = `${city.x}px`;
+          road.style.top = `${city.y}px`;
+          road.style.width = `${length}px`;
+          road.style.transform = `rotate(${angle}deg)`;
+          mapEl.appendChild(road);
+        });
+      });
+    }
+
+    function drawCities() {
+      mapEl.querySelectorAll(".city").forEach(x => x.remove());
+
+      cities.forEach(city => {
+        const el = document.createElement("button");
+        el.className = `city ${city.owner === "player" ? "player" : "enemy"}`;
+        if (city.owner === "neutral") el.className = "city";
+
+        el.style.left = `${city.x}px`;
+        el.style.top = `${city.y}px`;
+        el.innerHTML = `${city.name}<br>${ownerLabel(city.owner)}: ${city.garrison}`;
+        el.onclick = () => selectCity(city.id);
+        mapEl.appendChild(el);
+      });
+    }
+
+    function drawHero() {
+      let heroEl = document.getElementById("hero");
+      if (!heroEl) {
+        heroEl = document.createElement("div");
+        heroEl.id = "hero";
+        mapEl.appendChild(heroEl);
+      }
+      const current = cities[hero.cityId];
+      heroEl.style.left = `${current.x}px`;
+      heroEl.style.top = `${current.y}px`;
+    }
+
+    function updateStats() {
+      const playerCities = cities.filter(c => c.owner === "player").length;
+      const enemyCities = cities.filter(c => c.owner === "enemy").length;
+
+      statsEl.innerHTML = `
+        <div class="card">Ход: <strong>${game.turn}</strong></div>
+        <div class="card">Уровень: <strong>${hero.level}</strong></div>
+        <div class="card">Золото: <strong>${hero.gold}</strong></div>
+        <div class="card">Армия: <strong>${hero.army}</strong></div>
+        <div class="card">Ваши города: <strong>${playerCities}</strong></div>
+        <div class="card">Города врага: <strong>${enemyCities}</strong></div>
+      `;
+
+      objectiveEl.innerHTML = `<strong>Цель:</strong> захватить все города.\nПолучайте доход в конце хода и развивайте армию.`;
+      checkEndGame();
+    }
+
+    function selectCity(cityId) {
+      if (game.ended) return;
+
+      game.selectedCityId = cityId;
+      const city = cities[cityId];
+      const currentCity = cities[hero.cityId];
+      const isLinked = currentCity.links.includes(cityId) || cityId === hero.cityId;
+
+      selectedCityEl.innerHTML = `
+        <strong>${city.name}</strong><br>
+        Владелец: ${ownerLabel(city.owner)}<br>
+        Гарнизон: ${city.garrison}<br>
+        Доход: ${city.income}
+      `;
+
+      travelBtn.disabled = !isLinked || cityId === hero.cityId;
+      recruitBtn.disabled = cityId !== hero.cityId || cities[hero.cityId].owner !== "player";
+      attackBtn.disabled = cityId === hero.cityId || city.owner === "player" || !isLinked;
+    }
+
+    function travelToSelected() {
+      const city = cities[game.selectedCityId];
+      hero.cityId = city.id;
+      drawHero();
+      addLog(`Герой переместился в ${city.name}.`);
+      selectCity(city.id);
+    }
+
+    function recruitAtCurrent() {
+      if (hero.gold < 40) {
+        addLog("Недостаточно золота для найма.", "bad");
+        return;
+      }
+      hero.gold -= 40;
+      hero.army += 8;
+      addLog("Вы наняли 8 воинов.", "good");
+      updateStats();
+      selectCity(hero.cityId);
+    }
+
+    function attackSelected() {
+      const target = cities[game.selectedCityId];
+      if (!target) return;
+
+      const attackPower = hero.army + Math.floor(Math.random() * 8) + hero.level * 2;
+      const defensePower = target.garrison + Math.floor(Math.random() * 8);
+
+      if (attackPower >= defensePower) {
+        target.owner = "player";
+        const losses = Math.max(3, Math.floor(target.garrison / 3));
+        hero.army = Math.max(4, hero.army - losses);
+        target.garrison = Math.max(10, Math.floor(hero.army / 2));
+        hero.gold += target.income + 25;
+        hero.xp += 12;
+
+        if (hero.xp >= hero.level * 20) {
+          hero.xp = 0;
+          hero.level += 1;
+          hero.army += 5;
+          addLog("Уровень повышен! +5 к армии.", "good");
+        }
+
+        addLog(`Победа! ${target.name} теперь под вашим контролем.`, "good");
+      } else {
+        const losses = Math.max(5, Math.floor(target.garrison / 2));
+        hero.army = Math.max(2, hero.army - losses);
+        addLog(`Поражение под ${target.name}. Потери: ${losses}.`, "bad");
+      }
+
+      drawCities();
+      updateStats();
+      selectCity(target.id);
+    }
+
+    function enemyTurn() {
+      const enemyCities = cities.filter(c => c.owner === "enemy");
+      if (!enemyCities.length) return;
+
+      enemyCities.forEach(city => {
+        city.garrison += 1 + Math.floor(Math.random() * 3);
+      });
+
+      if (Math.random() < 0.65) {
+        const from = enemyCities[Math.floor(Math.random() * enemyCities.length)];
+        const candidates = from.links.map(id => cities[id]).filter(c => c.owner !== "enemy");
+        if (!candidates.length) return;
+
+        const target = candidates[Math.floor(Math.random() * candidates.length)];
+        const attack = from.garrison + Math.floor(Math.random() * 6);
+        const defense = target.garrison + (target.owner === "player" ? 4 : 0) + Math.floor(Math.random() * 6);
+
+        if (attack > defense) {
+          target.owner = "enemy";
+          target.garrison = Math.max(8, Math.floor(from.garrison / 2));
+          addLog(`Враг захватил ${target.name}.`, "bad");
+
+          if (hero.cityId === target.id) {
+            hero.army = Math.max(2, hero.army - 6);
+            addLog("Ваш отряд вынужден отступить с потерями.", "bad");
+          }
+        } else {
+          addLog(`Враг штурмовал ${target.name}, но неудачно.`);
+          target.garrison = Math.max(5, target.garrison - 2);
+        }
+      }
+    }
+
+    function endTurn() {
+      if (game.ended) return;
+
+      game.turn += 1;
+      const income = cities
+        .filter(c => c.owner === "player")
+        .reduce((sum, c) => sum + c.income, 0);
+
+      hero.gold += income;
+      addLog(`Доход за ход: +${income} золота.`, "good");
+      enemyTurn();
+
+      drawCities();
+      drawHero();
+      updateStats();
+      selectCity(hero.cityId);
+    }
+
+    function checkEndGame() {
+      const enemyCount = cities.filter(c => c.owner === "enemy").length;
+      const playerCount = cities.filter(c => c.owner === "player").length;
+
+      if (enemyCount === 0) {
+        game.ended = true;
+        addLog("Победа! Вы объединили Астерион под своей короной.", "good");
+        disableActions();
+      } else if (playerCount === 0 || hero.army <= 1) {
+        game.ended = true;
+        addLog("Поражение. Ваше знамя пало.", "bad");
+        disableActions();
+      }
+    }
+
+    function disableActions() {
+      travelBtn.disabled = true;
+      recruitBtn.disabled = true;
+      attackBtn.disabled = true;
+      endTurnBtn.disabled = true;
+    }
+
+    travelBtn.addEventListener("click", travelToSelected);
+    recruitBtn.addEventListener("click", recruitAtCurrent);
+    attackBtn.addEventListener("click", attackSelected);
+    endTurnBtn.addEventListener("click", endTurn);
+
+    drawRoads();
+    drawCities();
+    drawHero();
+    updateStats();
+    selectCity(hero.cityId);
+    addLog("Вы — молодой лорд Астериона. Начните объединение земель!");
+  </script>
 </body>
 </html>
