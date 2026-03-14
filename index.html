@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Хроники Астериона</title>
+
+<style>
+
+body{
+background:#111;
+color:white;
+font-family:Arial;
+text-align:center;
+}
+
+#map{
+position:relative;
+width:800px;
+height:500px;
+background:#34495e;
+margin:auto;
+}
+
+.city{
+position:absolute;
+background:#e74c3c;
+padding:4px;
+font-size:12px;
+cursor:pointer;
+}
+
+.road{
+position:absolute;
+height:2px;
+background:#aaa;
+}
+
+.army{
+position:absolute;
+width:8px;
+height:8px;
+background:yellow;
+border-radius:50%;
+}
+
+.enemy{
+background:red;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>Хроники Астериона</h1>
+
+<div id="stats"></div>
+<div id="map"></div>
+<div id="event"></div>
+
+<script>
+
+let player={
+x:300,
+y:200,
+gold:200,
+army:25,
+level:1,
+weapon:"Меч",
+armor:"Кольчуга"
+}
+
+let kingdoms=[
+"Север",
+"Империя",
+"Кланы",
+"Степи",
+"Султанат",
+"Орден"
+]
+
+let cities=[
+
+{name:"Равенхольм",x:100,y:80,owner:"Север",army:25},
+
+{name:"Астерион",x:400,y:100,owner:"Империя",army:30},
+
+{name:"Дракенфорд",x:200,y:300,owner:"Кланы",army:20},
+
+{name:"Гринвуд",x:500,y:250,owner:"Султанат",army:18},
+
+{name:"Карстад",x:650,y:120,owner:"Орден",army:22},
+
+{name:"Бахир",x:720,y:350,owner:"Степи",army:20}
+
+]
+
+let npcArmies=[]
+
+function updateStats(){
+
+document.getElementById("stats").innerHTML=
+
+"Уровень: "+player.level+
+" | Золото: "+player.gold+
+" | Армия: "+player.army+
+" | Оружие: "+player.weapon+
+" | Броня: "+player.armor
+
+}
+
+function drawMap(){
+
+let map=document.getElementById("map")
+
+cities.forEach((c,i)=>{
+
+let div=document.createElement("div")
+
+div.className="city"
+
+div.style.left=c.x+"px"
+div.style.top=c.y+"px"
+
+div.innerHTML=c.name
+
+div.onclick=function(){
+
+visitCity(i)
+
+}
+
+map.appendChild(div)
+
+})
+
+}
+
+function visitCity(i){
+
+let c=cities[i]
+
+document.getElementById("event").innerHTML=
+
+"<h2>"+c.name+"</h2>"+
+
+"<p>Владелец: "+c.owner+"</p>"+
+
+"<p>Гарнизон: "+c.army+"</p>"+
+
+"<button onclick='hire()'>Нанять солдат</button>"+
+
+"<button onclick='attack("+i+")'>Атаковать</button>"+
+
+"<button onclick='shop()'>Магазин</button>"
+
+}
+
+function hire(){
+
+if(player.gold>=50){
+
+player.gold-=50
+player.army+=8
+
+alert("Вы наняли солдат")
+
+}else{
+
+alert("Нет золота")
+
+}
+
+updateStats()
+
+}
+
+function attack(i){
+
+let c=cities[i]
+
+if(player.army>=c.army){
+
+alert("Город захвачен!")
+
+c.owner="Игрок"
+
+player.gold+=150
+
+player.level++
+
+}else{
+
+alert("Поражение")
+
+player.army-=5
+
+}
+
+updateStats()
+
+}
+
+function shop(){
+
+document.getElementById("event").innerHTML=
+
+"<h2>Магазин</h2>"+
+
+"<button onclick='buySword()'>Купить меч (100)</button>"+
+
+"<button onclick='buyArmor()'>Купить броню (120)</button>"
+
+}
+
+function buySword(){
+
+if(player.gold>=100){
+
+player.gold-=100
+player.weapon="Стальной меч"
+
+}
+
+updateStats()
+
+}
+
+function buyArmor(){
+
+if(player.gold>=120){
+
+player.gold-=120
+player.armor="Латная броня"
+
+}
+
+updateStats()
+
+}
+
+function spawnArmies(){
+
+cities.forEach(c=>{
+
+npcArmies.push({
+
+x:c.x,
+y:c.y,
+kingdom:c.owner,
+army:20
+
+})
+
+})
+
+}
+
+function moveNPC(){
+
+npcArmies.forEach(a=>{
+
+a.x+=Math.random()*20-10
+a.y+=Math.random()*20-10
+
+})
+
+}
+
+function war(){
+
+npcArmies.forEach(a=>{
+
+cities.forEach(c=>{
+
+let d=Math.hypot(a.x-c.x,a.y-c.y)
+
+if(d<20){
+
+if(a.army>c.army){
+
+c.owner=a.kingdom
+
+}
+
+}
+
+})
+
+})
+
+}
+
+setInterval(moveNPC,2000)
+setInterval(war,5000)
+
+drawMap()
+
+spawnArmies()
+
+updateStats()
+
+</script>
+
+</body>
+</html>
